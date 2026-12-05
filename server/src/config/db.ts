@@ -1,13 +1,11 @@
 import mongoose from "mongoose";
+import dns from "node:dns";
+import { env } from "./env.js";
+
+dns.setServers(["8.8.8.8", "8.8.4.4"]);
 
 export async function connectDB() {
-  const uri = process.env.MONGODB_URI;
+  await mongoose.connect(env.MONGODB_URI);
 
-  if (!uri) {
-    throw new Error("MONGODB_URI is not defined");
-  }
-
-  await mongoose.connect(uri);
-
-  console.log("MongoDB connected successfully");
+  console.log(`MongoDB connected: ${mongoose.connection.host}`);
 }
