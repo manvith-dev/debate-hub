@@ -1176,3 +1176,59 @@ Only pending reports can be reviewed.
 Reports preserve an argument snapshot.
 Reviewing a report does not delete the argument
 or modify its votes or reputation.
+
+## Security and Production
+
+### Rate Limits
+
+- General API: 300 requests/minute per IP.
+- Failed login: 15 attempts/15 minutes per IP.
+- Registration: 10 requests/hour per IP.
+- Reports: 10 requests/15 minutes per IP.
+
+Rate-limited requests return HTTP 429.
+
+### Health Check
+
+GET /health
+
+Response:
+{
+success: boolean,
+data: {
+status: "healthy" | "unavailable",
+database: "connected" | "disconnected",
+uptime: number
+}
+}
+
+HTTP 200 when healthy.
+HTTP 503 when database is disconnected.
+
+### Commands
+
+```bash
+npm run dev
+npm run build
+npm start
+npm run seed:daily
+```
+
+### Database Requirements
+
+MongoDB Atlas or a replica-set deployment
+is required for transaction support.
+
+### Background Processing
+
+The reputation worker processes completed
+debates on startup and every 60 seconds.
+
+Rewards are distributed atomically and
+cannot be awarded twice by normal finalization.
+
+### Shutdown
+
+The backend handles SIGINT and SIGTERM,
+stops the reputation worker, closes Socket.IO
+and disconnects MongoDB.

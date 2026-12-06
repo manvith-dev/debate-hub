@@ -43,6 +43,26 @@ export function errorHandler(
     });
   }
 
+  if (typeof error === "object" && error !== null && "type" in error) {
+    if (error.type === "entity.parse.failed") {
+      res.status(400).json({
+        success: false,
+        message: "Invalid JSON body",
+      });
+
+      return;
+    }
+
+    if (error.type === "entity.too.large") {
+      res.status(413).json({
+        success: false,
+        message: "Request body is too large",
+      });
+
+      return;
+    }
+  }
+
   console.error(error);
 
   return res.status(500).json({
