@@ -107,7 +107,7 @@ export async function refreshSession(refreshToken: string) {
         expiresAt: new Date(Date.now() + REFRESH_TOKEN_TTL * 1000),
       },
     },
-    { new: true },
+    { returnDocument: "after" },
   );
 
   if (!session) {
