@@ -6,6 +6,7 @@ import cookieParser from "cookie-parser";
 import { env } from "./config/env.js";
 
 import authRoutes from "./routes/auth.routes.js";
+import debateRoutes from "./routes/debate.routes.js";
 
 import { errorHandler } from "./middleware/error.middleware.js";
 
@@ -32,6 +33,8 @@ app.get("/api/health", (req, res) => {
 });
 
 app.use("/api/auth", authRoutes);
+
+app.use("/api/debates", debateRoutes);
 
 app.use((req, res) => {
   res.status(404).json({

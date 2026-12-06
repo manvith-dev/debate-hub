@@ -220,3 +220,188 @@ const api = axios.create({
 - Authentication loading state
 - User profile dropdown with logout
 - AuthContext and useAuth hook
+
+## Debate Management
+
+All endpoints are relative to VITE_API_URL
+(http://localhost:5000/api).
+
+| Method | Endpoint               | Auth    |
+| ------ | ---------------------- | ------- |
+| GET    | /debates               | None    |
+| GET    | /debates/:id           | None    |
+| GET    | /debates/daily         | None    |
+| GET    | /debates/daily/history | None    |
+| POST   | /debates               | Bearer  |
+| PATCH  | /debates/:id           | Creator |
+| DELETE | /debates/:id           | Creator |
+
+### Debate Types
+
+```typescript
+type DebateType = "community" | "daily";
+
+type DebateStatus = "scheduled" | "open" | "voting" | "completed";
+
+type DebateCategory =
+  | "technology"
+  | "education"
+  | "society"
+  | "politics"
+  | "environment"
+  | "ethics"
+  | "economics"
+  | "science"
+  | "other";
+
+interface Debate {
+  _id: string;
+  title: string;
+  description: string;
+  category: DebateCategory;
+  type: DebateType;
+  creatorId: string | null;
+  status: DebateStatus;
+  rules: string[];
+  startsAt: string;
+  votingStartsAt: string;
+  endsAt: string;
+  dailyDate: string | null;
+  createdAt: string;
+  updatedAt: string;
+}
+```
+
+### Create Debate
+
+POST /debates
+
+Requires Bearer access token.
+
+```typescript
+interface CreateDebateInput {
+  title: string;
+  description: string;
+  category: DebateCategory;
+  rules?: string[];
+  startsAt?: string;
+  votingStartsAt: string;
+  endsAt: string;
+}
+```
+
+Validation:
+
+- title: 10-150 characters
+- description: 20-2000 characters
+- rules: maximum 10, each maximum 300 characters
+- Dates must be ISO 8601 with a timezone.
+- Omit startsAt to begin immediately.
+- Provided startsAt must be in the future.
+- startsAt < votingStartsAt < endsAt.
+
+Returns (201):
+{ success: true, message: string, data: Debate }
+
+### List Debates
+
+GET /debates
+
+Optional query parameters:
+
+- search: string
+- category: DebateCategory
+- type: community | daily
+- status: DebateStatus
+- sort: newest | endingSoon
+- page: number (default 1)
+- limit: number (default 10, max 50)
+
+newest sorts by latest startsAt.
+
+Response:
+
+```typescript
+interface DebateListResponse {
+  success: true;
+  data: {
+    debates: Debate[];
+    pagination: {
+      page: number;
+      limit: number;
+      total: number;
+      totalPages: number;
+    };
+  };
+}
+```
+
+### Get Debate
+
+GET /debates/:id
+
+Returns:
+{ success: true, data: Debate }
+
+### Update Debate
+
+PATCH /debates/:id
+
+Only the creator of a scheduled community debate
+can update it.
+
+Optional body fields:
+
+- title
+- description
+- category
+- rules
+
+Returns:
+{ success: true, message: string, data: Debate }
+
+### Delete Debate
+
+DELETE /debates/:id
+
+Only the creator of a scheduled community debate
+can delete it.
+
+Returns:
+{ success: true, message: string }
+
+### Daily Debate
+
+GET /debates/daily
+
+Returns:
+{ success: true, data: Debate }
+
+One debate per day, starting at midnight IST.
+Discussion lasts 20 hours, final voting lasts 4 hours.
+
+Future daily topics are hidden from public endpoints.
+
+### Daily Debate History
+
+GET /debates/daily/history
+
+Returns DebateListResponse.
+Only completed Daily Debates are included.
+
+### Frontend Requirements
+
+- Dashboard with featured Daily Debate and countdown.
+- Explore page with search, filters and pagination.
+- Create Debate form.
+- Debate Details / Arena page.
+- Daily Debate archive.
+- Status badges for all four debate states.
+- Edit and delete controls only for the creator of
+  scheduled community debates.
+- Convert local date-time inputs to ISO timestamps.
+- Display backend validation errors.
+
+The backend calculates debate status automatically.
+Arguments, participation, voting, results and reputation
+will be implemented in subsequent phases.
