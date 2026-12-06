@@ -4,17 +4,16 @@ import { Argument } from "../models/argument.model.js";
 import { ArgumentVote } from "../models/argumentVote.model.js";
 import { DebateVote } from "../models/debateVote.model.js";
 
+import type { ClientSession } from "mongoose";
+
+import { Debate } from "../models/debate.model.js";
+
 import type {
   ArgumentVoteInput,
   DebateVoteInput,
 } from "../validators/vote.validator.js";
 
-import {
-  requireVisibleDebate,
-  requireOpenDebate,
-} from "./participant.service.js";
-
-import { getDebateStatus } from "../utils/debateLifecycle.js";
+import { requireVisibleDebate } from "./participant.service.js";
 
 import { ApiError } from "../utils/ApiError.js";
 
@@ -25,6 +24,49 @@ function isDuplicateKey(error: unknown) {
     "code" in error &&
     error.code === 11000
   );
+}
+
+async function lockDebateForVote(
+  debateId: string,
+  phase: "open" | "voting",
+  session: ClientSession,
+) {
+  await requireVisibleDebate(debateId, session);
+
+  const now = new Date();
+
+  const timeFilter =
+    phase === "open"
+      ? {
+          startsAt: { $lte: now },
+          votingStartsAt: { $gt: now },
+        }
+      : {
+          votingStartsAt: { $lte: now },
+          endsAt: { $gt: now },
+        };
+
+  const result = await Debate.updateOne(
+    {
+      _id: debateId,
+      finalizedAt: null,
+      ...timeFilter,
+    },
+    {
+      $inc: { voteRevision: 1 },
+    },
+    {
+      session,
+      timestamps: false,
+    },
+  );
+
+  if (result.matchedCount !== 1) {
+    throw new ApiError(
+      409,
+      `Voting is not available outside the ${phase} phase`,
+    );
+  }
 }
 
 // VOTE ON AN ARGUMENT
@@ -42,7 +84,7 @@ export async function voteOnArgument(
         throw new ApiError(404, "Argument not found");
       }
 
-      await requireOpenDebate(argument.debateId.toString(), session);
+      await lockDebateForVote(argument.debateId.toString(), "open", session);
 
       if (argument.authorId.toString() === userId) {
         throw new ApiError(403, "You cannot vote on your own argument");
@@ -108,60 +150,50 @@ export async function voteOnDebate(
   userId: string,
   input: DebateVoteInput,
 ) {
-  const debate = await requireVisibleDebate(debateId);
-
-  const status = getDebateStatus(debate);
-
-  if (input.phase === "initial" && status !== "open") {
-    throw new ApiError(
-      409,
-      "Initial voting is only available during the open phase",
+  return mongoose.connection.transaction(async (session) => {
+    await lockDebateForVote(
+      debateId,
+      input.phase === "initial" ? "open" : "voting",
+      session,
     );
-  }
 
-  if (input.phase === "final" && status !== "voting") {
-    throw new ApiError(
-      409,
-      "Final voting is only available during the voting phase",
+    const filter = {
+      debateId: new Types.ObjectId(debateId),
+      userId: new Types.ObjectId(userId),
+      phase: input.phase,
+    };
+
+    const existingVote = await DebateVote.findOne(filter).session(session);
+
+    if (existingVote) {
+      if (existingVote.choice === input.choice) {
+        return {
+          phase: existingVote.phase,
+          choice: existingVote.choice,
+        };
+      }
+
+      throw new ApiError(
+        409,
+        `You have already submitted your ${input.phase} opinion`,
+      );
+    }
+
+    const [vote] = await DebateVote.create(
+      [
+        {
+          ...filter,
+          choice: input.choice,
+        },
+      ],
+      { session },
     );
-  }
-
-  const filter = {
-    debateId: new Types.ObjectId(debateId),
-    userId: new Types.ObjectId(userId),
-    phase: input.phase,
-  };
-
-  try {
-    const vote = await DebateVote.create({
-      ...filter,
-      choice: input.choice,
-    });
 
     return {
-      phase: vote.phase,
-      choice: vote.choice,
+      phase: vote!.phase,
+      choice: vote!.choice,
     };
-  } catch (error) {
-    if (!isDuplicateKey(error)) {
-      throw error;
-    }
-
-    const existingVote = await DebateVote.findOne(filter);
-
-    // Repeating the same request is harmless.
-    if (existingVote?.choice === input.choice) {
-      return {
-        phase: existingVote.phase,
-        choice: existingVote.choice,
-      };
-    }
-
-    throw new ApiError(
-      409,
-      `You have already submitted your ${input.phase} opinion`,
-    );
-  }
+  });
 }
 
 // ARGUMENT VOTE COUNTS
@@ -176,8 +208,9 @@ export interface ArgumentVoteCount {
 
 export async function getArgumentVoteCounts(
   debateId: string,
+  session?: ClientSession,
 ): Promise<ArgumentVoteCount[]> {
-  const votes = await ArgumentVote.aggregate<{
+  const aggregation = ArgumentVote.aggregate<{
     _id: Types.ObjectId;
     helpful: number;
     unhelpful: number;
@@ -206,6 +239,12 @@ export async function getArgumentVoteCounts(
       },
     },
   ]);
+
+  if (session) {
+    aggregation.session(session);
+  }
+
+  const votes = await aggregation;
 
   return votes.map((vote) => ({
     argumentId: vote._id.toString(),
@@ -256,4 +295,19 @@ export async function getMyVotes(debateId: string, userId: string) {
       value: vote.value,
     })),
   };
+}
+
+export function selectBestArgumentVote(
+  votes: ArgumentVoteCount[],
+): ArgumentVoteCount | null {
+  const ranked = votes
+    .filter((vote) => vote.helpful >= 2 && vote.score > 0)
+    .sort(
+      (a, b) =>
+        b.score - a.score ||
+        b.helpful - a.helpful ||
+        a.argumentId.localeCompare(b.argumentId),
+    );
+
+  return ranked[0] ?? null;
 }

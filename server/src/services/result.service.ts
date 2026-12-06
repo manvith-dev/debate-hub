@@ -7,7 +7,10 @@ import type { Opinion } from "../models/debateVote.model.js";
 
 import { requireVisibleDebate, getPublicUsers } from "./participant.service.js";
 
-import { getArgumentVoteCounts } from "./vote.service.js";
+import {
+  getArgumentVoteCounts,
+  selectBestArgumentVote,
+} from "./vote.service.js";
 
 import { getDebateStatus } from "../utils/debateLifecycle.js";
 
@@ -79,16 +82,7 @@ async function getOpinionPairs(debateId: string): Promise<OpinionPair[]> {
 async function getBestArgument(debateId: string) {
   const votes = await getArgumentVoteCounts(debateId);
 
-  const ranked = votes
-    .filter((vote) => vote.helpful >= MIN_HELPFUL_VOTES && vote.score > 0)
-    .sort(
-      (a, b) =>
-        b.score - a.score ||
-        b.helpful - a.helpful ||
-        a.argumentId.localeCompare(b.argumentId),
-    );
-
-  const best = ranked[0];
+  const best = selectBestArgumentVote(votes);
 
   if (!best) {
     return null;
@@ -107,13 +101,9 @@ async function getBestArgument(debateId: string) {
 
   return {
     ...best,
-
     title: argument.title,
-
     stance: argument.stance,
-
     authorId: argument.authorId.toString(),
-
     author: authors.get(argument.authorId.toString()) ?? null,
   };
 }
