@@ -16,6 +16,8 @@ export interface IArgument {
   content: string;
   sources: string[];
 
+  hasVotes: boolean;
+
   depth: number;
   replyCount: number;
 
@@ -74,6 +76,11 @@ const argumentSchema = new Schema<IArgument>(
     sources: {
       type: [String],
       default: [],
+    },
+
+    hasVotes: {
+      type: Boolean,
+      default: false,
     },
 
     depth: {

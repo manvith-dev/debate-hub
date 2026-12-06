@@ -51,6 +51,7 @@ async function serializeArguments(
 
     depth: argument.depth,
     replyCount: argument.replyCount,
+    hasVotes: argument.hasVotes ?? false,
 
     createdAt: argument.createdAt,
     updatedAt: argument.updatedAt,
@@ -280,6 +281,7 @@ export async function updateArgument(
       _id: argumentId,
       authorId: userId,
       replyCount: 0,
+      hasVotes: { $ne: true },
     },
     {
       $set: input,
@@ -291,7 +293,7 @@ export async function updateArgument(
   );
 
   if (!updated) {
-    throw new ApiError(409, "Arguments with replies cannot be edited");
+    throw new ApiError(409, "Arguments with replies or votes cannot be edited");
   }
 
   const [result] = await serializeArguments([updated]);
@@ -320,12 +322,16 @@ export async function deleteArgument(argumentId: string, userId: string) {
         _id: argumentId,
         authorId: userId,
         replyCount: 0,
+        hasVotes: { $ne: true },
       },
       { session },
     );
 
     if (result.deletedCount !== 1) {
-      throw new ApiError(409, "Arguments with replies cannot be deleted");
+      throw new ApiError(
+        409,
+        "Arguments with replies or votes cannot be deleted",
+      );
     }
 
     if (argument.parentId) {
