@@ -10,6 +10,7 @@ import debateRoutes from "./routes/debate.routes.js";
 import participantRoutes from "./routes/participant.routes.js";
 import argumentRoutes from "./routes/argument.routes.js";
 import voteRoutes from "./routes/vote.routes.js";
+import reputationRoutes from "./routes/reputation.routes.js";
 
 import { errorHandler } from "./middleware/error.middleware.js";
 
@@ -44,6 +45,8 @@ app.use("/api/debates", participantRoutes);
 app.use("/api", argumentRoutes);
 
 app.use("/api", voteRoutes);
+
+app.use("/api", reputationRoutes);
 
 app.use((req, res) => {
   res.status(404).json({

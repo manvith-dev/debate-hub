@@ -30,6 +30,9 @@ export interface IDebate {
   votingStartsAt: Date;
   endsAt: Date;
 
+  finalizedAt: Date | null;
+  voteRevision: number;
+
   dailyDate?: string;
 
   createdAt: Date;
@@ -78,6 +81,16 @@ const debateSchema = new Schema<IDebate>(
       default: [],
     },
 
+    finalizedAt: {
+      type: Date,
+      default: null,
+    },
+
+    voteRevision: {
+      type: Number,
+      default: 0,
+    },
+
     startsAt: {
       type: Date,
       required: true,
@@ -109,6 +122,11 @@ debateSchema.index({ category: 1, createdAt: -1 });
 debateSchema.index({ type: 1, startsAt: -1 });
 
 debateSchema.index({ endsAt: 1 });
+
+debateSchema.index({
+  finalizedAt: 1,
+  endsAt: 1,
+});
 
 debateSchema.index(
   { dailyDate: 1 },

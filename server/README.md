@@ -865,3 +865,189 @@ Returns:
 - Do not display null analytics as zero.
 
 Reputation points and leaderboard are not implemented yet.
+
+## Reputation, Leaderboard and Profiles
+
+All endpoints are relative to VITE_API_URL.
+
+| Method | Endpoint             | Auth   |
+| ------ | -------------------- | ------ |
+| GET    | /leaderboard         | None   |
+| GET    | /users/:username     | None   |
+| GET    | /users/me            | Bearer |
+| PATCH  | /users/me            | Bearer |
+| GET    | /users/me/reputation | Bearer |
+| GET    | /users/me/points     | Bearer |
+
+### Reputation Rules
+
+- Helpful argument vote: +2 points.
+- Unhelpful argument vote: -1 point.
+- Minimum points per argument: 0.
+- Best argument: +15 points.
+- Qualifying Daily Debate participation: +5 points.
+- Daily bonus requires at least one helpful vote
+  and positive net helpfulness on an argument.
+- Daily bonus is awarded once per user per debate.
+- Joining the winning side does not award points.
+- Rewards are distributed after the debate ends.
+- Finalization is automatic and duplicate-safe.
+- Rankings may update shortly after completion.
+
+### Types
+
+```typescript
+type PointReason = "argument_quality" | "best_argument" | "daily_participation";
+
+interface Reputation {
+  total: number;
+  breakdown: Record<PointReason, number>;
+  bestArguments: number;
+}
+
+interface LeaderboardEntry {
+  rank: number;
+  points: number;
+  user: PublicUser;
+}
+
+interface PointTransaction {
+  _id: string;
+  userId: string;
+  debateId: string;
+  argumentId: string | null;
+  reason: PointReason;
+  points: number;
+  dailyDate: string | null;
+  earnedAt: string;
+  awardedAt: string;
+}
+
+interface Streak {
+  current: number;
+  longest: number;
+  totalDays: number;
+  lastDate: string | null;
+}
+
+interface Profile {
+  user: PublicUser & {
+    createdAt: string;
+  };
+
+  reputation: Reputation;
+
+  statistics: {
+    debatesJoined: number;
+    argumentsSubmitted: number;
+    bestArguments: number;
+  };
+
+  streak: Streak;
+
+  recentDebates: {
+    _id: string;
+    title: string;
+    category: DebateCategory;
+    type: DebateType;
+    status: DebateStatus;
+    stance: Stance;
+    joinedAt: string;
+  }[];
+}
+```
+
+### Leaderboard
+
+GET /leaderboard
+
+Optional query parameters:
+
+- period: weekly | monthly | all (default all)
+- page: number (default 1)
+- limit: number (default 10, max 50)
+
+Weekly = rolling 7 days.
+Monthly = rolling 30 days.
+
+Response:
+{
+success: true,
+data: {
+period: string,
+leaderboard: LeaderboardEntry[],
+pagination: Pagination
+}
+}
+
+Users with zero earned reputation are omitted.
+
+### Public Profile
+
+GET /users/:username
+
+Response:
+{ success: true, data: Profile }
+
+### My Profile
+
+GET /users/me
+
+Response:
+{ success: true, data: Profile }
+
+### Update Profile
+
+PATCH /users/me
+
+Optional body fields:
+{
+name?: string,
+avatar?: string | null
+}
+
+Name: 2-50 characters.
+Avatar: HTTP/HTTPS URL or null.
+
+Response:
+{
+success: true,
+message: string,
+data: PublicUser & { createdAt: string }
+}
+
+### My Reputation
+
+GET /users/me/reputation
+
+Response:
+{ success: true, data: Reputation }
+
+### Point History
+
+GET /users/me/points
+
+Supports page and limit.
+
+Response:
+{
+success: true,
+data: {
+transactions: PointTransaction[],
+pagination: Pagination
+}
+}
+
+### Frontend Requirements
+
+- Leaderboard page with weekly, monthly and all-time tabs.
+- Public profile page.
+- Authenticated user's profile.
+- Reputation breakdown and transaction history.
+- Daily Debate streak indicators.
+- Profile editing form.
+- Links to user profiles from argument author names.
+- Links to debates from point transaction history.
+- Handle empty leaderboard and zero reputation states.
+- Refresh profile and leaderboard queries after
+  viewing completed debate results.

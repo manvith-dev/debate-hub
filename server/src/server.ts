@@ -7,21 +7,31 @@ import { ArgumentVote } from "./models/argumentVote.model.js";
 
 import { DebateVote } from "./models/debateVote.model.js";
 
+import { Debate } from "./models/debate.model.js";
+
+import { PointTransaction } from "./models/pointTransaction.model.js";
+
+import { startReputationWorker } from "./utils/reputationWorker.js";
+
 async function startServer() {
   try {
     await connectDB();
 
+    await Debate.init();
     await Participant.init();
     await Argument.init();
-
     await ArgumentVote.init();
     await DebateVote.init();
+    await PointTransaction.init();
 
     app.listen(env.PORT, () => {
       console.log(`Server running at http://localhost:${env.PORT}`);
+
+      startReputationWorker();
     });
   } catch (error) {
     console.error("Server startup failed:", error);
+
     process.exit(1);
   }
 }
