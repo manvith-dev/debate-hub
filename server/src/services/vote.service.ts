@@ -8,6 +8,8 @@ import type { ClientSession } from "mongoose";
 
 import { Debate } from "../models/debate.model.js";
 
+import { notifyDebateChanged } from "../sockets/socket.js";
+
 import type {
   ArgumentVoteInput,
   DebateVoteInput,
@@ -129,6 +131,8 @@ export async function voteOnArgument(
 
       return result;
     });
+
+    notifyDebateChanged(vote.debateId.toString(), "argument-votes");
 
     return {
       argumentId: vote.argumentId.toString(),

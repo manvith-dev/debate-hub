@@ -5,6 +5,8 @@ import {
   paginationSchema,
 } from "../validators/participant.validator.js";
 
+import { notifyDebateChanged } from "../sockets/socket.js";
+
 import { objectIdSchema } from "../validators/debate.validator.js";
 
 import { asyncHandler } from "../utils/asyncHandler.js";
@@ -20,6 +22,8 @@ export const joinDebate = asyncHandler(async (req, res) => {
     input,
   );
 
+  notifyDebateChanged(debateId, "participants");
+
   res.json({
     success: true,
     message: "Debate joined successfully",
@@ -31,6 +35,8 @@ export const leaveDebate = asyncHandler(async (req, res) => {
   const debateId = objectIdSchema.parse(req.params.id);
 
   await participantService.leaveDebate(debateId, req.user!.userId);
+
+  notifyDebateChanged(debateId, "participants");
 
   res.json({
     success: true,

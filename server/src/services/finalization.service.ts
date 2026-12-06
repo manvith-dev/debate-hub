@@ -8,6 +8,11 @@ import { PointTransaction } from "../models/pointTransaction.model.js";
 import type { IPointTransaction } from "../models/pointTransaction.model.js";
 
 import {
+  notifyDebateChanged,
+  notifyReputationChanged,
+} from "../sockets/socket.js";
+
+import {
   getArgumentVoteCounts,
   selectBestArgumentVote,
 } from "./vote.service.js";
@@ -19,7 +24,7 @@ import {
 } from "../utils/reputation.js";
 
 export async function finalizeDebate(debateId: string): Promise<boolean> {
-  return mongoose.connection.transaction(async (session) => {
+  const finalized = await mongoose.connection.transaction(async (session) => {
     const now = new Date();
 
     // Claim the debate for finalization.
@@ -145,6 +150,13 @@ export async function finalizeDebate(debateId: string): Promise<boolean> {
 
     return true;
   });
+  if (finalized) {
+    notifyDebateChanged(debateId, "results");
+
+    notifyReputationChanged(debateId);
+  }
+
+  return finalized;
 }
 
 export async function finalizePendingDebates(limit = 20) {
