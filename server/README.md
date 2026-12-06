@@ -405,3 +405,248 @@ Only completed Daily Debates are included.
 The backend calculates debate status automatically.
 Arguments, participation, voting, results and reputation
 will be implemented in subsequent phases.
+
+## Participation and Arguments
+
+All endpoints are relative to VITE_API_URL.
+
+| Method | Endpoint                    | Auth   |
+| ------ | --------------------------- | ------ |
+| POST   | /debates/:id/join           | Bearer |
+| POST   | /debates/:id/leave          | Bearer |
+| GET    | /debates/:id/participation  | Bearer |
+| GET    | /debates/:id/participants   | None   |
+| GET    | /debates/:id/arguments      | None   |
+| POST   | /debates/:id/arguments      | Bearer |
+| GET    | /debates/:id/arguments/tree | None   |
+| GET    | /debates/:id/stats          | None   |
+| GET    | /arguments/:id              | None   |
+| GET    | /arguments/:id/replies      | None   |
+| PATCH  | /arguments/:id              | Author |
+| DELETE | /arguments/:id              | Author |
+
+### Types
+
+```typescript
+type Stance = "for" | "against";
+type Relation = "support" | "challenge";
+
+interface PublicUser {
+  _id: string;
+  name: string;
+  username: string;
+  avatar: string | null;
+}
+
+interface Participant {
+  _id: string;
+  debateId: string;
+  userId: string;
+  stance: Stance;
+  hasContributed: boolean;
+  joinedAt: string;
+  user?: PublicUser | null;
+}
+
+interface Argument {
+  _id: string;
+  debateId: string;
+  authorId: string;
+  author: PublicUser | null;
+  parentId: string | null;
+  stance: Stance;
+  relation: Relation;
+  title: string;
+  content: string;
+  sources: string[];
+  depth: number;
+  replyCount: number;
+  createdAt: string;
+  updatedAt: string;
+}
+
+interface ArgumentNode extends Argument {
+  children: ArgumentNode[];
+}
+
+interface Pagination {
+  page: number;
+  limit: number;
+  total: number;
+  totalPages: number;
+}
+```
+
+### Participation
+
+POST /debates/:id/join
+
+Body:
+{ stance: "for" | "against" }
+
+Response:
+{ success: true, message: string, data: Participant }
+
+POST /debates/:id/leave
+
+No body.
+
+Response:
+{ success: true, message: string }
+
+GET /debates/:id/participation
+
+Response:
+{ success: true, data: Participant | null }
+
+GET /debates/:id/participants
+
+Response:
+{
+success: true,
+data: {
+participants: Participant[],
+pagination: Pagination
+}
+}
+
+Users can only join or leave open debates.
+To change sides, leave and rejoin.
+Users cannot leave after submitting an argument.
+
+### Create Argument
+
+POST /debates/:id/arguments
+
+```typescript
+interface CreateArgumentInput {
+  title: string;
+  content: string;
+  sources?: string[];
+  parentId?: string | null;
+  relation?: Relation;
+}
+```
+
+- title: 5-150 characters
+- content: 20-5000 characters
+- sources: maximum 5 HTTP/HTTPS URLs
+- Omit parentId for a top-level argument.
+- Omit relation for top-level arguments.
+- Replies require parentId and relation.
+- Backend derives stance from participation.
+- Maximum nesting depth is 12.
+- User must have joined an open debate.
+
+Response (201):
+{ success: true, message: string, data: Argument }
+
+### Get Arguments
+
+GET /debates/:id/arguments
+GET /arguments/:id/replies
+
+Response:
+{
+success: true,
+data: {
+arguments: Argument[],
+pagination: Pagination
+}
+}
+
+GET /arguments/:id
+
+Response:
+{ success: true, data: Argument }
+
+Participant, argument and reply lists support
+page and limit query parameters.
+Defaults: page=1, limit=10, maximum limit=50.
+
+### Argument Tree
+
+GET /debates/:id/arguments/tree
+
+Response:
+{ success: true, data: ArgumentNode[] }
+
+Returns top-level arguments with recursively nested
+children. For trees exceeding 1000 arguments, use
+the paginated argument endpoints instead.
+
+Stance represents the author's position on the debate.
+Relation represents support or challenge of the parent.
+These are independent for replies.
+
+### Update Argument
+
+PATCH /arguments/:id
+
+Optional body fields:
+
+- title
+- content
+- sources
+
+Response:
+{ success: true, message: string, data: Argument }
+
+### Delete Argument
+
+DELETE /arguments/:id
+
+No body.
+
+Response:
+{ success: true, message: string }
+
+Only authors can edit or delete arguments.
+Debate must be open.
+Arguments with replies cannot be edited or deleted.
+
+### Debate Statistics
+
+GET /debates/:id/stats
+
+Response:
+
+```json
+{
+  "success": true,
+  "data": {
+    "participants": {
+      "total": 12,
+      "for": 7,
+      "against": 5
+    },
+    "arguments": {
+      "total": 20,
+      "for": 12,
+      "against": 8
+    }
+  }
+}
+```
+
+### Required Frontend Components
+
+- Debate Arena
+- Join debate / side selection dialog
+- Participant list
+- Argument cards with author information
+- Top-level argument submission form
+- Support and Challenge buttons
+- Nested argument tree
+- Evidence links
+- Edit/delete controls for eligible arguments
+- Participant and argument statistics
+
+Node colours should indicate overall stance.
+Relationship labels or edge colours should indicate
+support or challenge of the immediate parent.
+
+Disable participation and argument mutations
+when the debate is not open.
+
+Voting and reputation are not implemented yet.
