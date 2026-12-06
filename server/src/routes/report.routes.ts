@@ -8,9 +8,11 @@ import {
   reviewReport,
 } from "../controllers/report.controller.js";
 
+import { reportLimiter } from "../middleware/rateLimit.middleware.js";
+
 const router = Router();
 
-router.post("/arguments/:id/report", authenticate, createReport);
+router.post("/arguments/:id/report", authenticate, reportLimiter, createReport);
 
 router.get("/admin/reports", authenticate, getReports);
 

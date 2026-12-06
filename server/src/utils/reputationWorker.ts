@@ -3,15 +3,10 @@ import { finalizePendingDebates } from "../services/finalization.service.js";
 const INTERVAL = 60 * 1000;
 
 export function startReputationWorker() {
-  let running = false;
+  let active: Promise<void> | null = null;
+  let stopped = false;
 
   async function run() {
-    if (running) {
-      return;
-    }
-
-    running = true;
-
     try {
       const count = await finalizePendingDebates();
 
@@ -20,19 +15,31 @@ export function startReputationWorker() {
       }
     } catch (error) {
       console.error("[REPUTATION] Worker failed:", error);
-    } finally {
-      running = false;
     }
   }
 
-  // Process any pending debates on startup.
-  void run();
+  function tick() {
+    if (stopped || active) {
+      return;
+    }
 
-  const timer = setInterval(() => {
-    void run();
-  }, INTERVAL);
+    active = run().finally(() => {
+      active = null;
+    });
+  }
+
+  // Process pending debates immediately.
+  tick();
+
+  const timer = setInterval(tick, INTERVAL);
 
   timer.unref();
 
-  return () => clearInterval(timer);
+  return async function stop() {
+    stopped = true;
+    clearInterval(timer);
+
+    // Wait for any active finalization operation.
+    await active;
+  };
 }
