@@ -304,7 +304,7 @@ export async function updateArgument(
 // DELETE ARGUMENT
 
 export async function deleteArgument(argumentId: string, userId: string) {
-  await mongoose.connection.transaction(async (session) => {
+  return mongoose.connection.transaction(async (session) => {
     const argument = await Argument.findById(argumentId).session(session);
 
     if (!argument) {
@@ -354,6 +354,7 @@ export async function deleteArgument(argumentId: string, userId: string) {
         throw new Error("Invalid parent reply count");
       }
     }
+    return argument.debateId.toString();
   });
 }
 

@@ -11,6 +11,8 @@ import { paginationSchema } from "../validators/participant.validator.js";
 
 import { asyncHandler } from "../utils/asyncHandler.js";
 
+import { notifyDebateChanged } from "../sockets/socket.js";
+
 export const createArgument = asyncHandler(async (req, res) => {
   const debateId = objectIdSchema.parse(req.params.id);
 
@@ -21,6 +23,8 @@ export const createArgument = asyncHandler(async (req, res) => {
     req.user!.userId,
     input,
   );
+
+  notifyDebateChanged(debateId, "arguments");
 
   res.status(201).json({
     success: true,
@@ -88,6 +92,8 @@ export const updateArgument = asyncHandler(async (req, res) => {
     input,
   );
 
+  notifyDebateChanged(argument.debateId, "arguments");
+
   res.json({
     success: true,
     message: "Argument updated successfully",
@@ -98,7 +104,12 @@ export const updateArgument = asyncHandler(async (req, res) => {
 export const deleteArgument = asyncHandler(async (req, res) => {
   const argumentId = objectIdSchema.parse(req.params.id);
 
-  await argumentService.deleteArgument(argumentId, req.user!.userId);
+  const debateId = await argumentService.deleteArgument(
+    argumentId,
+    req.user!.userId,
+  );
+
+  notifyDebateChanged(debateId, "arguments");
 
   res.json({
     success: true,

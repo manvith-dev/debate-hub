@@ -13,6 +13,10 @@ import { PointTransaction } from "./models/pointTransaction.model.js";
 
 import { startReputationWorker } from "./utils/reputationWorker.js";
 
+import { createServer } from "node:http";
+
+import { initializeSocket } from "./sockets/socket.js";
+
 async function startServer() {
   try {
     await connectDB();
@@ -24,10 +28,23 @@ async function startServer() {
     await DebateVote.init();
     await PointTransaction.init();
 
-    app.listen(env.PORT, () => {
-      console.log(`Server running at http://localhost:${env.PORT}`);
+    const httpServer = createServer(app);
 
-      startReputationWorker();
+    const io = initializeSocket(httpServer, env.CLIENT_URL);
+
+    let stopWorker: (() => void) | undefined;
+
+    httpServer.listen(env.PORT, "0.0.0.0", () => {
+      console.log(`Server running on port ${env.PORT}`);
+
+      console.log("Socket.IO initialized");
+
+      stopWorker = startReputationWorker();
+    });
+
+    process.once("SIGTERM", () => {
+      stopWorker?.();
+      io.close();
     });
   } catch (error) {
     console.error("Server startup failed:", error);

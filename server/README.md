@@ -1051,3 +1051,49 @@ pagination: Pagination
 - Handle empty leaderboard and zero reputation states.
 - Refresh profile and leaderboard queries after
   viewing completed debate results.
+
+## Real-Time Updates
+
+Socket.IO connects to VITE_SOCKET_URL.
+
+### Client Events
+
+- debate:join(debateId, callback)
+- debate:leave(debateId)
+
+Join acknowledgement:
+{ success: boolean, message?: string }
+
+Socket subscriptions do not require authentication.
+Joining a socket room does not join the actual debate.
+
+### Server Events
+
+Event: debate:changed
+
+```typescript
+interface DebateChangeEvent {
+  debateId: string;
+  type: "arguments" | "participants" | "argument-votes" | "results";
+}
+```
+
+Event: reputation:changed
+
+```typescript
+{
+  debateId: string;
+}
+```
+
+### Frontend Integration
+
+- Maintain one shared Socket.IO connection.
+- Subscribe when entering a debate page.
+- Unsubscribe when leaving the page.
+- Resubscribe after reconnecting.
+- Invalidate relevant TanStack Query caches
+  when receiving events.
+- Refetch data after reconnection.
+- Use periodic polling for lifecycle transitions.
+- Continue using REST APIs for all mutations.
