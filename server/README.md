@@ -1097,3 +1097,82 @@ Event: reputation:changed
 - Refetch data after reconnection.
 - Use periodic polling for lifecycle transitions.
 - Continue using REST APIs for all mutations.
+
+## Moderation
+
+| Method | Endpoint              | Auth   |
+| ------ | --------------------- | ------ |
+| POST   | /arguments/:id/report | Bearer |
+| GET    | /admin/reports        | Admin  |
+| PATCH  | /admin/reports/:id    | Admin  |
+
+### Report Argument
+
+POST /arguments/:id/report
+
+Body:
+
+```typescript
+{
+  reason:
+    | "harassment"
+    | "hate_speech"
+    | "spam"
+    | "misinformation"
+    | "off_topic"
+    | "other";
+  description?: string;
+}
+```
+
+Response (201):
+{
+success: true,
+message: string,
+data: {
+\_id: string,
+status: "pending"
+}
+}
+
+Users cannot report their own arguments.
+One report per user per argument.
+
+### List Reports
+
+GET /admin/reports
+
+Query:
+
+- status: pending | reviewed | dismissed
+- page
+- limit
+
+Response:
+{
+success: true,
+data: {
+reports: Report[],
+pagination: Pagination
+}
+}
+
+### Review Report
+
+PATCH /admin/reports/:id
+
+Body:
+{
+status: "reviewed" | "dismissed",
+note: string
+}
+
+Response:
+{ success: true, message: string, data: Report }
+
+Only administrators can list and review reports.
+Only pending reports can be reviewed.
+
+Reports preserve an argument snapshot.
+Reviewing a report does not delete the argument
+or modify its votes or reputation.
