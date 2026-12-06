@@ -17,6 +17,8 @@ import { createServer } from "node:http";
 
 import { initializeSocket } from "./sockets/socket.js";
 
+import { Report } from "./models/report.model.js";
+
 async function startServer() {
   try {
     await connectDB();
@@ -27,6 +29,7 @@ async function startServer() {
     await ArgumentVote.init();
     await DebateVote.init();
     await PointTransaction.init();
+    await Report.init();
 
     const httpServer = createServer(app);
 

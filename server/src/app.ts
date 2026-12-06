@@ -12,6 +12,8 @@ import argumentRoutes from "./routes/argument.routes.js";
 import voteRoutes from "./routes/vote.routes.js";
 import reputationRoutes from "./routes/reputation.routes.js";
 
+import reportRoutes from "./routes/report.routes.js";
+
 import { errorHandler } from "./middleware/error.middleware.js";
 
 const app = express();
@@ -47,6 +49,8 @@ app.use("/api", argumentRoutes);
 app.use("/api", voteRoutes);
 
 app.use("/api", reputationRoutes);
+
+app.use("/api", reportRoutes);
 
 app.use((req, res) => {
   res.status(404).json({
