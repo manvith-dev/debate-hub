@@ -650,3 +650,218 @@ Disable participation and argument mutations
 when the debate is not open.
 
 Voting and reputation are not implemented yet.
+
+## Voting and Results
+
+All endpoints are relative to VITE_API_URL.
+
+| Method | Endpoint                    | Auth   |
+| ------ | --------------------------- | ------ |
+| POST   | /arguments/:id/vote         | Bearer |
+| POST   | /debates/:id/vote           | Bearer |
+| GET    | /debates/:id/my-votes       | Bearer |
+| GET    | /debates/:id/argument-votes | None   |
+| GET    | /debates/:id/results        | None   |
+
+### Types
+
+```typescript
+type Opinion = "for" | "against" | "undecided";
+type VotePhase = "initial" | "final";
+type ArgumentVoteValue = "helpful" | "unhelpful";
+
+type DebateWinner = "for" | "against" | "draw" | "inconclusive";
+
+interface OpinionCounts {
+  for: number;
+  against: number;
+  undecided: number;
+  total: number;
+}
+
+interface ArgumentVoteCount {
+  argumentId: string;
+  helpful: number;
+  unhelpful: number;
+  total: number;
+  score: number;
+}
+```
+
+Argument objects now additionally contain:
+
+```typescript
+hasVotes: boolean;
+```
+
+### Argument Voting
+
+POST /arguments/:id/vote
+
+Body:
+{ value: "helpful" | "unhelpful" }
+
+Response:
+{
+success: true,
+message: string,
+data: {
+argumentId: string,
+value: ArgumentVoteValue
+}
+}
+
+- Only available during the open phase.
+- Users cannot vote on their own arguments.
+- One vote per user per argument.
+- Subsequent requests update the existing vote.
+- Arguments with votes or replies cannot be edited
+  or deleted.
+- Users do not need to join the debate to vote.
+
+### Debate Voting
+
+POST /debates/:id/vote
+
+Body:
+{
+phase: "initial" | "final",
+choice: "for" | "against" | "undecided"
+}
+
+Response:
+{
+success: true,
+message: string,
+data: {
+phase: VotePhase,
+choice: Opinion
+}
+}
+
+- Initial opinions are submitted during open phase.
+- Final opinions are submitted during voting phase.
+- One opinion per user per phase.
+- Submitted opinions cannot be changed.
+- Participants and spectators can both vote.
+- An initial opinion is not required for final voting.
+
+### Get Current User Votes
+
+GET /debates/:id/my-votes
+
+Response:
+
+```typescript
+{
+  success: true;
+  data: {
+    initial: Opinion | null;
+    final: Opinion | null;
+    argumentVotes: {
+      argumentId: string;
+      value: ArgumentVoteValue;
+    }
+    [];
+  }
+}
+```
+
+Use this endpoint to restore selected voting buttons
+and determine whether the user has already voted.
+
+### Argument Vote Counts
+
+GET /debates/:id/argument-votes
+
+Response:
+{ success: true, data: ArgumentVoteCount[] }
+
+Score = helpful - unhelpful.
+
+Arguments missing from the response have zero votes.
+
+### Debate Results
+
+GET /debates/:id/results
+
+Only available after the debate is completed.
+
+Response:
+
+```typescript
+interface DebateResult {
+  debateId: string;
+  title: string;
+  endedAt: string;
+
+  winner: DebateWinner;
+  minimumDecisiveVotes: number;
+  decisiveVotes: number;
+
+  initial: OpinionCounts;
+  final: OpinionCounts;
+
+  opinionShift: {
+    matchedVoters: number;
+    changedOpinions: number;
+    changedPercentage: number | null;
+
+    initial: OpinionCounts;
+    final: OpinionCounts;
+
+    percentagePointChange: {
+      for: number | null;
+      against: number | null;
+      undecided: number | null;
+    };
+
+    mostPersuasiveSide: "for" | "against" | null;
+
+    transitions: Record<Opinion, Record<Opinion, number>>;
+  };
+
+  bestArgument:
+    | (ArgumentVoteCount & {
+        title: string;
+        stance: "for" | "against";
+        authorId: string;
+        author: PublicUser | null;
+      })
+    | null;
+}
+```
+
+Returns:
+{ success: true, data: DebateResult }
+
+### Result Rules
+
+- Winner is determined by final decisive votes.
+- Undecided votes do not determine the winning side.
+- Fewer than 3 decisive votes = inconclusive.
+- Equal decisive votes = draw, if minimum is met.
+- Opinion shift uses only users who voted in both phases.
+- A null persuasion metric means insufficient matched
+  data or no uniquely positive opinion shift, as applicable.
+- Best argument requires at least 2 helpful votes
+  and a positive net score.
+
+### Frontend Requirements
+
+- Helpful/unhelpful buttons on argument cards.
+- Initial opinion poll during open phase.
+- Final opinion poll during voting phase.
+- Restore user's votes using /my-votes.
+- Fetch argument vote counts and map by argumentId.
+- Hide edit/delete controls when hasVotes is true
+  or replyCount > 0.
+- Disable argument mutations and argument voting
+  outside the open phase.
+- Disable repeated initial/final opinion submissions.
+- Results page with winner, initial/final distributions,
+  opinion shift analytics and best argument.
+- Handle draw, inconclusive and empty result states.
+- Do not display null analytics as zero.
+
+Reputation points and leaderboard are not implemented yet.
