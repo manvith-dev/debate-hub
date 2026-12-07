@@ -1,122 +1,26 @@
-import { useState } from 'react'
-import heroImg from './assets/hero.png'
-import reactLogo from './assets/react.svg'
-import viteLogo from './assets/vite.svg'
-import './App.css'
-
-function App() {
-  const [count, setCount] = useState(0)
-
-  return (
-    <>
-      <section id="center">
-        <div className="hero">
-          <img src={heroImg} className="base" width="170" height="179" alt="" />
-          <img src={reactLogo} className="framework" alt="React logo" />
-          <img src={viteLogo} className="vite" alt="Vite logo" />
-        </div>
-        <div>
-          <h1>Get started</h1>
-          <p>
-            Edit <code>src/App.tsx</code> and save to test <code>HMR</code>
-          </p>
-        </div>
-        <button
-          type="button"
-          className="counter"
-          onClick={() => setCount((count) => count + 1)}
-        >
-          Count is {count}
-        </button>
-      </section>
-
-      <div className="ticks"></div>
-
-      <section id="next-steps">
-        <div id="docs">
-          <svg className="icon" role="presentation" aria-hidden="true">
-            <use href="/icons.svg#documentation-icon"></use>
-          </svg>
-          <h2>Documentation</h2>
-          <p>Your questions, answered</p>
-          <ul>
-            <li>
-              <a href="https://vite.dev/" target="_blank">
-                <img className="logo" src={viteLogo} alt="" />
-                Explore Vite
-              </a>
-            </li>
-            <li>
-              <a href="https://react.dev/" target="_blank">
-                <img className="button-icon" src={reactLogo} alt="" />
-                Learn more
-              </a>
-            </li>
-          </ul>
-        </div>
-        <div id="social">
-          <svg className="icon" role="presentation" aria-hidden="true">
-            <use href="/icons.svg#social-icon"></use>
-          </svg>
-          <h2>Connect with us</h2>
-          <p>Join the Vite community</p>
-          <ul>
-            <li>
-              <a href="https://github.com/vitejs/vite" target="_blank">
-                <svg
-                  className="button-icon"
-                  role="presentation"
-                  aria-hidden="true"
-                >
-                  <use href="/icons.svg#github-icon"></use>
-                </svg>
-                GitHub
-              </a>
-            </li>
-            <li>
-              <a href="https://chat.vite.dev/" target="_blank">
-                <svg
-                  className="button-icon"
-                  role="presentation"
-                  aria-hidden="true"
-                >
-                  <use href="/icons.svg#discord-icon"></use>
-                </svg>
-                Discord
-              </a>
-            </li>
-            <li>
-              <a href="https://x.com/vite_js" target="_blank">
-                <svg
-                  className="button-icon"
-                  role="presentation"
-                  aria-hidden="true"
-                >
-                  <use href="/icons.svg#x-icon"></use>
-                </svg>
-                X.com
-              </a>
-            </li>
-            <li>
-              <a href="https://bsky.app/profile/vite.dev" target="_blank">
-                <svg
-                  className="button-icon"
-                  role="presentation"
-                  aria-hidden="true"
-                >
-                  <use href="/icons.svg#bluesky-icon"></use>
-                </svg>
-                Bluesky
-              </a>
-            </li>
-          </ul>
-        </div>
-      </section>
-
-      <div className="ticks"></div>
-      <section id="spacer"></section>
-    </>
-  )
-}
-
-export default App
+import {useEffect,useState} from 'react';
+import {BrowserRouter,Routes,Route,Link,NavLink,Outlet,useNavigate,useLocation,useParams} from 'react-router-dom';
+import {QueryClient,QueryClientProvider} from '@tanstack/react-query';
+import {Home,Compass,Plus,Search,Moon,Sun,Trophy,Menu,Scale,Shield,UserRound,LogOut,Flame} from 'lucide-react';
+import {AuthProvider,useAuth} from './context/AuthContext';
+import {useRealtime,useData} from './lib/queries';
+import {categories} from './types/debate';
+import type {DebateList} from './types/debate';
+import {Avatar,ErrorBox,Empty,label,Pending} from './components/common/Common';
+import {Dashboard,Explore,Daily,DailyHistory,CreateDebate,EditDebate,DailyFeature} from './features/debates/Pages';
+import {AuthPage,Protected} from './features/auth/Pages';
+import {Arena} from './features/arguments/Arena';
+import {Results} from './features/voting/Results';
+import {ProfilePage,Settings} from './features/profile/Pages';
+import {Leaderboard} from './features/leaderboard/Leaderboard';
+import {Admin} from './pages/Admin';
+import {Button} from './components/ui/button';
+import './App.css';
+const qc=new QueryClient({defaultOptions:{queries:{staleTime:10000,retry:false,refetchOnWindowFocus:true}}});
+function Brand(){return <Link className="brand" to="/dashboard"><Scale/>debate<span>hub.</span></Link>}
+function Rightbar(){const q=useData<DebateList>(['endingSoon'],'/debates',{sort:'endingSoon',status:'open',limit:4},true,30000);return <aside className="rightbar"><DailyFeature/><div className="right-panel"><h3>Ending soon</h3>{q.isPending?<Pending/>:q.isError?<ErrorBox error={q.error}/>:q.data?.debates.length?q.data.debates.map((d,i)=><Link className="trend" to={`/debates/${d._id}`} key={d._id}><span>{String(i+1).padStart(2,'0')}</span><div><b>{d.title}</b><small>{label(d.category)}</small></div></Link>):<p className="muted">No open debates yet.</p>}</div><div className="right-panel rules"><h3>Community principles</h3><p>01 · Challenge ideas, not people.</p><p>02 · Use reliable sources.</p><p>03 · Listen before responding.</p><p>04 · Keep it respectful.</p></div><small>Debate Hub · A space for different views.</small></aside>}
+function Layout({dark,toggle}:{dark:boolean;toggle:()=>void}){const {user,logout,loading}=useAuth(),nav=useNavigate(),loc=useLocation();const [search,setSearch]=useState(''),[menu,setMenu]=useState(false),[profile,setProfile]=useState(false),[error,setError]=useState<unknown>(null);const room=loc.pathname.match(/^\/debates\/([a-f0-9]{24})(?:\/results)?$/i)?.[1];useRealtime(room);return <><header className="header"><div className="header-inner"><button className="icon mobile-menu" aria-label="Toggle navigation" onClick={()=>setMenu(!menu)}><Menu size={21}/></button><Brand/><form className="search" onSubmit={e=>{e.preventDefault();nav(`/debates?search=${encodeURIComponent(search)}`);setMenu(false)}}><Search size={18}/><input aria-label="Search all debates" placeholder="Search debates…" value={search} maxLength={150} onChange={e=>setSearch(e.target.value)}/></form><div className="header-actions"><Button variant="ghost" size="icon" className="icon" aria-label={dark?'Switch to light mode':'Switch to dark mode'} onClick={toggle}>{dark?<Sun size={19}/>:<Moon size={19}/>}</Button>{loading?<small>…</small>:user?<div className="profile-menu"><button className="icon" aria-label="Account menu" onClick={()=>setProfile(!profile)}><Avatar user={user}/></button>{profile&&<div className="dropdown"><b>{user.name}</b><small>@{user.username}</small><Link to="/profile" onClick={()=>setProfile(false)}>My profile</Link><Link to="/settings" onClick={()=>setProfile(false)}>Settings</Link><button onClick={async()=>{try{await logout();setProfile(false);nav('/login')}catch(e){setError(e)}}}><LogOut size={15}/> Sign out</button></div>}</div>:<Link className="primary" to="/login">Sign in</Link>}</div></div></header><div className="layout"><aside className={`sidebar ${menu?'open':''}`} onClick={()=>setMenu(false)}><div className="nav-label">COMMUNITY</div><NavLink to="/dashboard"><Home size={19}/> Home</NavLink><NavLink to="/debates" end><Compass size={19}/> Explore</NavLink><NavLink to="/daily" end><Flame size={19}/> Daily debate</NavLink><NavLink to="/daily/history">▤ &nbsp; Daily archive</NavLink><NavLink to="/leaderboard"><Trophy size={19}/> Leaderboard</NavLink><NavLink to="/debates/create"><Plus size={19}/> Create debate</NavLink><div className="nav-label topic-label">TOPICS</div>{categories.map(c=><Link className={`topic-link ${loc.search.includes(`category=${c}`)?'active':''}`} key={c} to={`/debates?category=${c}`}><span>#</span>{label(c)}</Link>)}{user&&<div className="sidebar-bottom"><NavLink className="side-extra" to="/profile"><UserRound size={18}/> My profile</NavLink>{user.role==='admin'&&<NavLink className="side-extra" to="/admin/reports"><Shield size={18}/> Moderation</NavLink>}</div>}</aside><main className="main-content"><ErrorBox error={error}/><Outlet/></main><Rightbar/></div></>}
+function Landing(){return <><div className="featured landing"><div className="eyebrow">THE COMMUNITY FOR BETTER ARGUMENTS</div><h1>Make your point.<br/>Hear another side.</h1><p>Explore structured debates, evidence-backed arguments and opinions that evolve.</p><div className="inline"><Link className="primary" to="/register">Join the community</Link><Link className="text-button" to="/debates">Explore debates →</Link></div></div><Dashboard/></>}
+function KeyedArena(){const {id}=useParams();return <Arena key={id}/>}
+function AppRoutes(){const [dark,setDark]=useState(()=>localStorage.getItem('debatehub-theme')!=='light');useEffect(()=>{document.documentElement.dataset.theme=dark?'dark':'light';document.documentElement.classList.toggle('dark',dark);localStorage.setItem('debatehub-theme',dark?'dark':'light')},[dark]);const toggle=()=>setDark(x=>!x);return <Routes><Route path="/login" element={<AuthPage key="login" themeToggle={toggle}/>}/><Route path="/register" element={<AuthPage key="register" register themeToggle={toggle}/>}/><Route element={<Layout dark={dark} toggle={toggle}/>}><Route index element={<Landing/>}/><Route path="dashboard" element={<Dashboard/>}/><Route path="debates" element={<Explore/>}/><Route path="debates/:id" element={<KeyedArena/>}/><Route path="debates/:id/results" element={<Results/>}/><Route path="daily" element={<Daily/>}/><Route path="daily/history" element={<DailyHistory/>}/><Route path="leaderboard" element={<Leaderboard/>}/><Route path="profile/:username" element={<ProfilePage/>}/><Route element={<Protected/>}><Route path="debates/create" element={<CreateDebate/>}/><Route path="debates/:id/edit" element={<EditDebate/>}/><Route path="profile" element={<ProfilePage personal/>}/><Route path="settings" element={<Settings/>}/></Route><Route element={<Protected admin/>}><Route path="admin/reports" element={<Admin/>}/></Route><Route path="*" element={<Empty>Page not found. <Link to="/dashboard">Return home</Link></Empty>}/></Route></Routes>}
+export default function App(){return <QueryClientProvider client={qc}><AuthProvider><BrowserRouter><AppRoutes/></BrowserRouter></AuthProvider></QueryClientProvider>}
