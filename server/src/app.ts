@@ -12,11 +12,15 @@ import { env } from "./config/env.js";
 
 import express from "express";
 
+import { fileURLToPath } from "node:url";
+
 import helmet from "helmet";
 
 import mongoose from "mongoose";
 
 import participantRoutes from "./routes/participant.routes.js";
+
+import path from "node:path";
 
 import reportRoutes from "./routes/report.routes.js";
 
@@ -38,7 +42,22 @@ const app = express();
 
 app.disable("x-powered-by");
 
-app.use(helmet());
+if (env.NODE_ENV === "production") {
+  app.set("trust proxy", 1);
+}
+
+const socketOrigin = new URL(env.CLIENT_URL).origin.replace(/^http/, "ws");
+
+app.use(
+  helmet({
+    contentSecurityPolicy: {
+      directives: {
+        imgSrc: ["'self'", "data:", "https:"],
+        connectSrc: ["'self'", socketOrigin],
+      },
+    },
+  }),
+);
 
 app.use(
   cors({
@@ -83,7 +102,39 @@ app.use("/api", voteRoutes);
 app.use("/api", reputationRoutes);
 app.use("/api", reportRoutes);
 
+if (env.NODE_ENV === "production") {
+  const clientDist = fileURLToPath(
+    new URL("../../client/dist/", import.meta.url),
+  );
+
+  app.use(
+    express.static(clientDist, {
+      index: false,
+    }),
+  );
+
+  app.use((req, res, next) => {
+    if (
+      req.path === "/api" ||
+      req.path.startsWith("/api/") ||
+      req.path.startsWith("/socket.io") ||
+      req.method !== "GET" ||
+      !req.accepts("html")
+    ) {
+      return next();
+    }
+
+    res.sendFile(path.join(clientDist, "index.html"));
+  });
+}
+
 // Existing 404 middleware
+app.use((req, res) => {
+  res.status(404).json({
+    success: false,
+    message: "Route not found",
+  });
+});
 
 // Existing global error handler
 app.use(errorHandler);
