@@ -1,0 +1,78 @@
+/* Graph-specific styles. Existing application theme and argument forms are reused. */
+.at-workspace {
+  --at-for: #217a55;
+  --at-against: #b33e46;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  min-width: 0;
+  overflow: hidden;
+}
+[data-theme='dark'] .at-workspace { --at-for: #66c99a; --at-against: #f48a8d; }
+.at-toolbar, .at-details-heading {
+  display: flex; align-items: center; justify-content: space-between;
+  gap: 12px; padding: 14px 16px; flex-wrap: wrap;
+}
+.at-toolbar strong, .at-toolbar small { display: block; }
+.at-toolbar small { margin-top: 4px; }
+.at-toolbar-actions { display: flex; gap: 6px; flex-wrap: wrap; }
+.at-toolbar-actions button, .at-details-heading button { padding: 6px 10px; font-size: 12px; }
+.at-legend { display: flex; flex-wrap: wrap; gap: 8px 18px; padding: 0 16px 14px; color: var(--muted); font-size: 11px; }
+.at-legend span { display: inline-flex; gap: 6px; align-items: center; }
+.at-for { color: var(--at-for); }
+.at-against { color: var(--at-against); }
+.at-legend-node { width: 11px; height: 11px; border: 2px solid currentColor; border-radius: 3px; }
+.at-legend-line { width: 20px; border-top: 2px solid currentColor; }
+.at-legend-line.at-against { border-top-style: dashed; }
+.at-canvas { width: 100%; height: clamp(420px, 65vh, 760px); border-block: 1px solid var(--border); background: var(--bg); }
+.at-canvas .react-flow { --xy-background-color: var(--bg); --xy-controls-button-background-color: var(--surface); --xy-controls-button-background-color-hover: var(--surface2); --xy-controls-button-color: var(--text); --xy-controls-button-border-color: var(--border); --xy-minimap-background-color: var(--surface); --xy-minimap-mask-background-color: #8882; color: var(--text); }
+.at-canvas .react-flow__controls-button { padding: 5px; border-radius: 0; }
+.at-canvas .react-flow__controls-button svg { fill: currentColor; }
+.at-canvas .react-flow__minimap { border: 1px solid var(--border); border-radius: 7px; overflow: hidden; }
+.at-node {
+  --node-color: var(--muted);
+  box-sizing: border-box; width: 100%; height: 100%; padding: 12px;
+  display: flex; flex-direction: column; gap: 6px;
+  border: 1px solid var(--node-color); border-radius: 9px;
+  background: var(--surface); color: var(--text); text-align: left;
+  box-shadow: 0 3px 12px #0001; cursor: pointer;
+}
+.at-node--for { --node-color: var(--at-for); }
+.at-node--against { --node-color: var(--at-against); }
+.at-node--topic { --node-color: var(--accent); background: var(--surface2); cursor: default; }
+.at-node--selected { outline: 3px solid var(--node-color); outline-offset: 3px; }
+.at-node-kicker { color: var(--node-color); display: flex; align-items: center; justify-content: space-between; font-size: 10px; letter-spacing: .5px; font-weight: 750; }
+.at-node-title { font-size: 14px; font-weight: 650; line-height: 1.3; overflow: hidden; overflow-wrap: anywhere; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
+.at-node-footer { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-top: auto; font-size: 11px; color: var(--muted); min-width: 0; }
+.at-node-author { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.at-node .at-branch-toggle { flex-shrink: 0; padding: 2px 8px; font-size: 11px; border-radius: 5px; line-height: 1.4; }
+.at-node .react-flow__handle { width: 7px; height: 7px; background: var(--node-color); border: 1px solid var(--surface); }
+.at-hint { padding: 10px 16px; color: var(--muted); font-size: 12px; }
+.at-details { border-top: 1px solid var(--border); padding: 0 14px 14px; }
+.at-details-heading { padding-inline: 0; }
+.at-details .argument { margin: 0; box-shadow: none; }
+.at-details-empty { border-top: 1px solid var(--border); }
+/* The main arena gets the right sidebar's width without changing other pages. */
+@media (min-width: 921px) {
+  .layout:has(.at-workspace) { grid-template-columns: 205px minmax(0, 1fr); }
+  .layout:has(.at-workspace) > .rightbar { display: none; }
+}
+/* Wide mode makes more room without hiding the Arena's error/success feedback. */
+.at-content, .at-graph { min-width: 0; }
+@media (min-width: 921px) {
+  .layout:has(.at-workspace--expanded) { grid-template-columns: minmax(0, 1fr); max-width: none; }
+  .layout:has(.at-workspace--expanded) > .sidebar { display: none; }
+  .at-workspace--expanded .at-canvas { height: max(480px, calc(100dvh - 175px)); }
+  .at-workspace--expanded .at-content--selected { display: grid; grid-template-columns: minmax(0, 1fr) minmax(290px, 340px); align-items: start; }
+  .at-workspace--expanded .at-details { border-top: 0; border-left: 1px solid var(--border); max-height: calc(100dvh - 125px); overflow: auto; }
+}
+@media (min-width: 1350px) {
+  .at-content--selected { display: grid; grid-template-columns: minmax(0, 1fr) 310px; align-items: start; }
+  .at-details { border-top: 0; border-left: 1px solid var(--border); max-height: 760px; overflow: auto; }
+}
+@media (max-width: 640px) {
+  .at-toolbar, .at-legend { padding-inline: 10px; }
+  .at-canvas { height: 460px; }
+  .at-canvas .react-flow__minimap { display: none; }
+  .at-workspace--expanded .at-canvas { height: max(460px, 75dvh); }
+}
